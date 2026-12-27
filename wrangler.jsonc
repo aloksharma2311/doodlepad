@@ -1,0 +1,8 @@
+{
+  "name": "doodlepad",
+  "compatibility_date": "2026-12-27",
+  "assets": {
+    "directory": "./excalidraw-app/build",
+    "not_found_handling": "single-page-application"
+  }
+}
