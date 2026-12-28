@@ -629,5 +629,54 @@
     },
     "itemNotAvailable": "Command is not available...",
     "shortcutHint": "For Command palette, use {{shortcut}}"
+  },
+  "cloud": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "account": "Account",
+    "accountMenu": "Account menu",
+    "myBoards": "My boards",
+    "signInTitle": "Sign in to Doodlepad",
+    "signInDescription": "Sign in to save, sync, and manage your boards in the cloud.",
+    "signInToOpenBoard": "Sign in to open this cloud board.",
+    "continueWithGoogle": "Continue with Google",
+    "continueWithGithub": "Continue with GitHub",
+    "redirecting": "Redirecting...",
+    "signInError": "Could not start sign-in. Please try again.",
+    "status": {
+      "saved": "Saved",
+      "saving": "Saving...",
+      "offline": "Offline",
+      "conflict": "Conflict"
+    },
+    "boards": {
+      "title": "My boards",
+      "workspaceLabel": "Personal workspace",
+      "newBoard": "New board",
+      "loading": "Loading boards...",
+      "empty": "You have no cloud boards yet. Create one to get started.",
+      "retry": "Retry",
+      "rename": "Rename",
+      "renameInputLabel": "Board title",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "confirmDelete": "Confirm delete",
+      "updatedAt": "Updated {{date}}",
+      "emptyTitleError": "Board title cannot be empty.",
+      "actionError": "Could not complete that action. Please try again."
+    },
+    "conflict": {
+      "title": "This board changed somewhere else.",
+      "description": "A newer version was saved from another tab or device. Choose how you want to continue.",
+      "loadLatest": "Load latest",
+      "saveAsCopy": "Save mine as a copy"
+    },
+    "saveLocal": {
+      "title": "Save this drawing to your cloud boards?",
+      "description": "You have a local drawing in this browser. Would you like to save a copy to your Personal cloud workspace?",
+      "skip": "Not now",
+      "confirm": "Save to cloud"
+    }
   }
 }

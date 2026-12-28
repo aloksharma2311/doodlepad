@@ -1,0 +1,315 @@
+.cloud-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  z-index: var(--zIndex-layerUI);
+}
+
+.cloud-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: var(--lg-button-size);
+  padding: 0 0.65rem;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  border: 1px solid var(--dialog-border-color);
+  color: var(--text-primary-color);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+
+  &--conflict {
+    border-color: var(--color-danger);
+    color: var(--color-danger-color);
+    background-color: var(--color-danger-background);
+    cursor: pointer;
+  }
+
+  &--offline {
+    color: var(--color-gray-60);
+  }
+}
+
+.cloud-signin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--lg-button-size);
+  padding: 0 0.9rem;
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--color-primary);
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var(--color-primary-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.theme--dark .cloud-signin-button {
+  color: #121212;
+}
+
+.cloud-avatar-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lg-button-size);
+  height: var(--lg-button-size);
+  border-radius: 50%;
+  border: 1px solid var(--dialog-border-color);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-darkest);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.cloud-avatar-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 11rem;
+  padding: 0.35rem;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  border: 1px solid var(--dialog-border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  z-index: 100;
+}
+
+.cloud-avatar-menu__name {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-gray-60);
+  border-bottom: 1px solid var(--dialog-border-color);
+  margin-bottom: 0.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-avatar-menu__item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--border-radius-md);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.8125rem;
+  color: var(--text-primary-color);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--color-surface-high);
+    outline: none;
+  }
+}
+
+.cloud-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cloud-dialog__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cloud-dialog__error {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--border-radius-md);
+  background-color: var(--color-danger-background);
+  color: var(--color-danger-color);
+  font-size: 0.8125rem;
+}
+
+.cloud-dialog__empty,
+.cloud-dialog__loading {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--color-gray-60);
+  font-size: 0.875rem;
+}
+
+.cloud-boards-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.cloud-board-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--dialog-border-color);
+  border-radius: var(--border-radius-md);
+  background-color: var(--island-bg-color);
+
+  &--active {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-light);
+  }
+}
+
+.theme--dark .cloud-board-row--active {
+  background-color: var(--color-surface-primary-container);
+}
+
+.cloud-board-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.cloud-board-row__title-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary-color);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--color-primary);
+    outline: none;
+    text-decoration: underline;
+  }
+}
+
+.cloud-board-row__meta {
+  font-size: 0.75rem;
+  color: var(--color-gray-60);
+}
+
+.cloud-board-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.cloud-board-row__input {
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-primary);
+  background-color: var(--input-bg-color);
+  color: var(--text-primary-color);
+  font-size: 0.875rem;
+}
+
+.cloud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--dialog-border-color);
+  background-color: var(--island-bg-color);
+  color: var(--text-primary-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-surface-high);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  &--primary {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-primary-hover);
+    }
+  }
+
+  &--danger {
+    border-color: var(--color-danger);
+    color: var(--color-danger-color);
+    background-color: var(--color-danger-background);
+  }
+
+  &--sm {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+  }
+}
+
+.theme--dark .cloud-btn--primary {
+  color: #121212;
+}
+
+.cloud-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.cloud-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
