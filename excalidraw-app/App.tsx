@@ -116,6 +116,12 @@ import DebugCanvas, {
 } from "./components/DebugCanvas";
 import { AIComponents } from "./components/AI";
 import { isElementLink } from "@excalidraw/excalidraw/element/elementLink";
+import { useCloudBoards } from "./cloud/useCloudBoards";
+import { CloudHeaderControls } from "./components/CloudHeaderControls";
+import { CloudBoardsDialog } from "./components/CloudBoardsDialog";
+import { CloudConflictDialog } from "./components/CloudConflictDialog";
+import { CloudSignInDialog } from "./components/CloudSignInDialog";
+import { CloudSaveLocalPromptDialog } from "./components/CloudSaveLocalPromptDialog";
 
 polyfill();
 
@@ -344,6 +350,11 @@ const ExcalidrawWrapper = () => {
 
   const [excalidrawAPI, excalidrawRefCallback] =
     useCallbackRefState<ExcalidrawImperativeAPI>();
+
+  const cloud = useCloudBoards({
+    excalidrawAPI,
+    onError: setErrorMessage,
+  });
 
   const [, setShareDialogState] = useAtom(shareDialogStateAtom);
   const [collabAPI] = useAtom(collabAPIAtom);
@@ -605,6 +616,8 @@ const ExcalidrawWrapper = () => {
       collabAPI.syncElements(elements);
     }
 
+    cloud.notifySceneChange(elements, appState, files);
+
     // this check is redundant, but since this is a hot path, it's best
     // not to evaludate the nested expression every time
     if (!LocalData.isSavePaused()) {
@@ -756,18 +769,35 @@ const ExcalidrawWrapper = () => {
         autoFocus={true}
         theme={editorTheme}
         renderTopRightUI={(isMobile) => {
-          if (isMobile || !collabAPI || isCollabDisabled) {
+          const showCollab = !isMobile && collabAPI && !isCollabDisabled;
+          if (!showCollab && !cloud.cloudEnabled) {
             return null;
           }
           return (
             <div className="top-right-ui">
-              {collabError.message && <CollabError collabError={collabError} />}
-              <LiveCollaborationTrigger
-                isCollaborating={isCollaborating}
-                onSelect={() =>
-                  setShareDialogState({ isOpen: true, type: "share" })
-                }
-              />
+              {showCollab && collabError.message && (
+                <CollabError collabError={collabError} />
+              )}
+              {showCollab && (
+                <LiveCollaborationTrigger
+                  isCollaborating={isCollaborating}
+                  onSelect={() =>
+                    setShareDialogState({ isOpen: true, type: "share" })
+                  }
+                />
+              )}
+              {cloud.cloudEnabled && (
+                <CloudHeaderControls
+                  isSignedIn={cloud.isSignedIn}
+                  profile={cloud.profile}
+                  activeBoardId={cloud.activeBoard?.id ?? null}
+                  saveStatus={cloud.saveStatus}
+                  onOpenSignIn={() => cloud.handleOpenSignIn()}
+                  onOpenBoards={cloud.handleOpenBoardsDialog}
+                  onSignOut={() => void cloud.handleSignOut()}
+                  onOpenConflict={() => cloud.setConflictOpen(true)}
+                />
+              )}
             </div>
           );
         }}
@@ -839,6 +869,46 @@ const ExcalidrawWrapper = () => {
           <ErrorDialog onClose={() => setErrorMessage("")}>
             {errorMessage}
           </ErrorDialog>
+        )}
+
+        {cloud.cloudEnabled && cloud.signInOpen && (
+          <CloudSignInDialog
+            message={cloud.signInMessage}
+            onClose={() => cloud.setSignInOpen(false)}
+            onSignIn={cloud.handleSignIn}
+          />
+        )}
+
+        {cloud.cloudEnabled && cloud.boardsDialogOpen && (
+          <CloudBoardsDialog
+            boards={cloud.boards}
+            activeBoardId={cloud.activeBoard?.id ?? null}
+            loading={cloud.boardsLoading}
+            error={cloud.boardsError}
+            onClose={() => cloud.setBoardsDialogOpen(false)}
+            onRefresh={() => void cloud.refreshBoardsList()}
+            onCreateBoard={cloud.handleCreateBoard}
+            onOpenBoard={cloud.handleOpenBoard}
+            onRenameBoard={cloud.handleRenameBoard}
+            onDeleteBoard={cloud.handleDeleteBoard}
+          />
+        )}
+
+        {cloud.cloudEnabled && cloud.conflictOpen && (
+          <CloudConflictDialog
+            busy={cloud.conflictBusy}
+            onClose={() => cloud.setConflictOpen(false)}
+            onLoadLatest={() => void cloud.handleConflictLoadLatest()}
+            onSaveAsCopy={() => void cloud.handleConflictSaveAsCopy()}
+          />
+        )}
+
+        {cloud.cloudEnabled && cloud.saveLocalPromptOpen && (
+          <CloudSaveLocalPromptDialog
+            busy={cloud.saveLocalBusy}
+            onSkip={cloud.handleSaveLocalSkip}
+            onSaveLocal={() => void cloud.handleSaveLocalConfirm()}
+          />
         )}
 
         <CommandPalette

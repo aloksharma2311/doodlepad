@@ -37,6 +37,12 @@ See [DEPLOY.md](./DEPLOY.md) for deployment instructions.
 yarn test --watch=false
 ```
 
+## Cloud boards (optional)
+
+Signed-out users always stay local-first with zero network calls. If you want optional cloud-saved boards backed by your own Supabase project (Google/GitHub sign-in, autosave, conflict detection, and image storage), see [docs/CLOUD_SETUP.md](./docs/CLOUD_SETUP.md).
+
+Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty to keep cloud features completely disabled.
+
 ## License and Attribution
 
 This project is licensed under the MIT License — see [LICENSE](./LICENSE).
