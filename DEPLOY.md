@@ -52,3 +52,13 @@ All external backend and tracking variables are intentionally left empty or disa
 | `VITE_APP_PLUS_APP` | _(empty)_ | Disabled |
 | `VITE_APP_PLUS_EXPORT_PUBLIC_KEY` | _(empty)_ | Disabled |
 | `VITE_APP_FIREBASE_CONFIG` | _(empty)_ | Disabled |
+
+## Release Checks
+
+Before promoting a build, confirm the built output in `excalidraw-app/build/` satisfies all of the following:
+
+- Zero occurrences of `digitaloceanspaces.com`, `excalidraw.com`, `plus.excalidraw`, `oss-collab`, `json.excalidraw`, `libraries.excalidraw`, `excalidraw-room-persistence`, or `Excalidraw+` in non-sourcemap build files.
+- No unexpected third-party `https://` host in built `index.html` (only `https://schema.org` inside JSON-LD, and your own `VITE_APP_URL` when set).
+- `window.EXCALIDRAW_ASSET_PATH` in built `index.html` is `"/"` only (no CDN array) and all `<link rel="preload">` font URLs start with `/fonts/` and exist in `excalidraw-app/build/fonts/`.
+- `/version.json` includes safe `cloud` diagnostics (`urlPresent`, `keyPresent`, `keyKind`, `urlLooksValid`) with zero secret values.
+- `excalidraw-app/build/_headers` is present.
