@@ -9,8 +9,12 @@ import { createHtmlPlugin } from "vite-plugin-html";
 import Sitemap from "vite-plugin-sitemap";
 import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 export default defineConfig(({ mode }) => {
-  // To load .env variables
-  const envVars = loadEnv(mode, `../`);
+  // To load .env variables from repository root regardless of cwd
+  const envDir = path.resolve(__dirname, "../");
+  const envVars = loadEnv(mode, envDir);
+  const appUrl = (process.env.VITE_APP_URL || envVars.VITE_APP_URL || "")
+    .trim()
+    .replace(/\/+$/, "");
   // https://vitejs.dev/config/
   return {
     server: {
@@ -82,10 +86,10 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     plugins: [
-      ...(envVars.VITE_APP_URL
+      ...(appUrl
         ? [
             Sitemap({
-              hostname: envVars.VITE_APP_URL,
+              hostname: appUrl,
               outDir: "build",
               changefreq: "monthly",
               // its static in public folder
@@ -107,9 +111,17 @@ export default defineConfig(({ mode }) => {
         },
       }),
       svgrPlugin(),
-      ViteEjsPlugin({
-        VITE_APP_URL: envVars.VITE_APP_URL || "",
-      }),
+      ViteEjsPlugin((viteConfig) => ({
+        ...viteConfig.env,
+        VITE_APP_URL: (
+          process.env.VITE_APP_URL ||
+          viteConfig.env?.VITE_APP_URL ||
+          appUrl ||
+          ""
+        )
+          .trim()
+          .replace(/\/+$/, ""),
+      })),
       VitePWA({
         registerType: "autoUpdate",
         devOptions: {
@@ -273,6 +285,11 @@ export default defineConfig(({ mode }) => {
       }),
       createHtmlPlugin({
         minify: true,
+        inject: {
+          data: {
+            VITE_APP_URL: appUrl,
+          },
+        },
       }),
     ],
     publicDir: "../public",
