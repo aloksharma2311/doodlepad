@@ -1,6 +1,6 @@
 # Doodlepad
 
-A free, hand-drawn style whiteboard.
+A free, hand-drawn-style whiteboard.
 
 Doodlepad is a local-first whiteboard for sketching diagrams, wireframes, and ideas. All drawings are saved locally in your browser. No sign-up is needed, and no data is sent to external analytics or backend services.
 
@@ -41,7 +41,7 @@ yarn test --watch=false
 
 Signed-out users always stay local-first with zero network calls. If you want optional cloud-saved boards backed by your own Supabase project (Google/GitHub sign-in, autosave, conflict detection, and image storage), see [docs/CLOUD_SETUP.md](./docs/CLOUD_SETUP.md).
 
-Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty to keep cloud features completely disabled.
+Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty to keep the cloud features completely disabled.
 
 ## License and Attribution
 
