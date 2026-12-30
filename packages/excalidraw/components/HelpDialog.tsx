@@ -484,6 +484,15 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
             </a>{" "}
             (MIT License).
           </p>
+          {typeof window !== "undefined" &&
+            (window as any).__DOODLEPAD_CLOUD_STATUS__ && (
+              <p
+                style={{ margin: "0.35rem 0 0", opacity: 0.85 }}
+                data-testid="help-cloud-status"
+              >
+                Cloud boards: {(window as any).__DOODLEPAD_CLOUD_STATUS__}
+              </p>
+            )}
         </div>
       </Dialog>
     </>
