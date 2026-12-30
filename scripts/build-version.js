@@ -36,9 +36,53 @@ const getFullVersion = () => {
   return `${commitDate(hash)}-${hash}`;
 };
 
+/**
+ * Computes safe, non-secret build diagnostics for cloud boards.
+ * Never writes or prints any URL or key value.
+ */
+const getCloudDiagnostics = () => {
+  const rawUrl = (process.env.VITE_SUPABASE_URL || "")
+    .trim()
+    .replace(/\/+$/, "");
+  const rawKey = (process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+
+  const urlPresent = Boolean(rawUrl);
+  const keyPresent = Boolean(rawKey);
+
+  let urlLooksValid = false;
+  if (urlPresent) {
+    try {
+      const parsed = new URL(rawUrl);
+      urlLooksValid =
+        parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      urlLooksValid = false;
+    }
+  }
+
+  let keyKind = "missing";
+  if (keyPresent) {
+    if (rawKey.startsWith("sb_publishable_")) {
+      keyKind = "publishable";
+    } else if (rawKey.startsWith("eyJ") && rawKey.split(".").length === 3) {
+      keyKind = "legacy-jwt";
+    } else {
+      keyKind = "unknown";
+    }
+  }
+
+  return {
+    urlPresent,
+    keyPresent,
+    keyKind,
+    urlLooksValid,
+  };
+};
+
 const data = JSON.stringify(
   {
     version: getFullVersion(),
+    cloud: getCloudDiagnostics(),
   },
   undefined,
   2,

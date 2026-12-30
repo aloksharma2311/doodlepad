@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   BoardConflictError,
+  classifyCloudKey,
   CloudAutosaveController,
   CLOUD_LIMITS,
   CloudLimitError,
+  getCloudConfig,
+  getCloudDiagnostics,
+  isCloudEnabled,
   parseBoardIdFromHash,
   saveBoard,
   serializeSceneForCloud,
@@ -48,6 +52,61 @@ describe("cloud config lazy initialization", () => {
     vi.stubEnv("VITE_SUPABASE_ANON_KEY", "fake-anon-key");
     window.history.replaceState({}, "", "/?code=pkce-test-code");
     expect(shouldInitializeCloudClient()).toBe(true);
+  });
+
+  it("accepts sb_publishable_ and legacy JWT keys and trims/strips trailing slashes", () => {
+    vi.stubEnv(
+      "VITE_SUPABASE_URL",
+      "  https://abcdefghijklmnop.supabase.co///\n",
+    );
+    vi.stubEnv(
+      "VITE_SUPABASE_ANON_KEY",
+      "  sb_publishable_FAKEFAKEFAKEFAKEFAKEFAKE\n",
+    );
+    expect(getCloudConfig()).toEqual({
+      url: "https://abcdefghijklmnop.supabase.co",
+      anonKey: "sb_publishable_FAKEFAKEFAKEFAKEFAKEFAKE",
+    });
+    expect(isCloudEnabled()).toBe(true);
+    expect(getCloudDiagnostics()).toEqual({
+      enabled: true,
+      urlPresent: true,
+      keyPresent: true,
+      keyKind: "publishable",
+      urlLooksValid: true,
+      reason: null,
+    });
+
+    const legacyJwt =
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiJ9.FAKE";
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", legacyJwt);
+    expect(isCloudEnabled()).toBe(true);
+    expect(classifyCloudKey(legacyJwt)).toBe("legacy-jwt");
+    expect(getCloudDiagnostics().keyKind).toBe("legacy-jwt");
+  });
+
+  it("reports clear safe reasons when disabled or URL is invalid", () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "");
+    expect(getCloudDiagnostics()).toMatchObject({
+      enabled: false,
+      urlPresent: false,
+      keyPresent: false,
+      keyKind: "missing",
+      urlLooksValid: false,
+      reason: "missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY",
+    });
+
+    vi.stubEnv("VITE_SUPABASE_URL", "not-a-url");
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "sb_publishable_FAKE");
+    expect(getCloudDiagnostics()).toMatchObject({
+      enabled: false,
+      urlPresent: true,
+      keyPresent: true,
+      keyKind: "publishable",
+      urlLooksValid: false,
+      reason: "invalid VITE_SUPABASE_URL",
+    });
   });
 });
 
