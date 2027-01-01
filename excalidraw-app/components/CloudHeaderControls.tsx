@@ -12,6 +12,7 @@ interface CloudHeaderControlsProps {
   onOpenBoards: () => void;
   onSignOut: () => void;
   onOpenConflict: () => void;
+  onRetrySave?: () => void;
 }
 
 const getStatusLabel = (status: SaveStatus): string => {
@@ -22,6 +23,10 @@ const getStatusLabel = (status: SaveStatus): string => {
       return t("cloud.status.offline");
     case "conflict":
       return t("cloud.status.conflict");
+    case "error":
+      return t("cloud.status.error");
+    case "session-expired":
+      return t("cloud.status.sessionExpired");
     case "saved":
     default:
       return t("cloud.status.saved");
@@ -37,6 +42,7 @@ export const CloudHeaderControls: React.FC<CloudHeaderControlsProps> = ({
   onOpenBoards,
   onSignOut,
   onOpenConflict,
+  onRetrySave,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,6 +99,24 @@ export const CloudHeaderControls: React.FC<CloudHeaderControlsProps> = ({
             type="button"
             className="cloud-save-status cloud-save-status--conflict"
             onClick={onOpenConflict}
+            data-testid="cloud-save-status"
+          >
+            {getStatusLabel(saveStatus)}
+          </button>
+        ) : saveStatus === "error" ? (
+          <button
+            type="button"
+            className="cloud-save-status cloud-save-status--error"
+            onClick={onRetrySave}
+            data-testid="cloud-save-status"
+          >
+            {getStatusLabel(saveStatus)}
+          </button>
+        ) : saveStatus === "session-expired" ? (
+          <button
+            type="button"
+            className="cloud-save-status cloud-save-status--error"
+            onClick={onOpenSignIn}
             data-testid="cloud-save-status"
           >
             {getStatusLabel(saveStatus)}

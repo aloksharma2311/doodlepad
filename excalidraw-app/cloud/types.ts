@@ -1,6 +1,13 @@
 export type OAuthProvider = "google" | "github";
 
-export type SaveStatus = "idle" | "saved" | "saving" | "offline" | "conflict";
+export type SaveStatus =
+  | "idle"
+  | "saved"
+  | "saving"
+  | "offline"
+  | "conflict"
+  | "error"
+  | "session-expired";
 
 export type WorkspaceRole = "owner" | "editor" | "viewer";
 
@@ -58,6 +65,30 @@ export class BoardConflictError extends Error {
     this.expectedVersion = expectedVersion;
   }
 }
+
+export class SessionExpiredError extends Error {
+  constructor(message = "Session expired, sign in again") {
+    super(message);
+    this.name = "SessionExpiredError";
+  }
+}
+
+export const isSessionExpiredError = (error: unknown): boolean => {
+  if (error instanceof SessionExpiredError) {
+    return true;
+  }
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const e = error as { status?: number; code?: string; message?: string };
+  if (e.status === 401 || e.code === "PGRST301") {
+    return true;
+  }
+  const msg = typeof e.message === "string" ? e.message : "";
+  return /jwt expired|invalid jwt|session expired|auth session missing/i.test(
+    msg,
+  );
+};
 
 export class CloudLimitError extends Error {
   public readonly code:

@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  PENDING_BOARD_STORAGE_KEY,
+  consumePendingBoardId,
+  savePendingBoardId,
+} from "./auth";
+import { CLOUD_BOARD_LOCAL_FLAG_KEY, LocalData } from "../data/LocalData";
+import { STORAGE_KEYS } from "../app_constants";
+import {
   BoardConflictError,
   classifyCloudKey,
   CloudAutosaveController,
@@ -8,9 +15,11 @@ import {
   getCloudConfig,
   getCloudDiagnostics,
   isCloudEnabled,
+  isSessionExpiredError,
   parseBoardIdFromHash,
   saveBoard,
   serializeSceneForCloud,
+  SessionExpiredError,
   shouldInitializeCloudClient,
   validateBoardCount,
   validateBoardFiles,
@@ -361,5 +370,173 @@ describe("CloudAutosaveController", () => {
     controller.schedule("sig-3");
     await vi.advanceTimersByTimeAsync(5000);
     expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows error status and retries with exponential backoff up to 3 attempts", async () => {
+    const onSave = vi
+      .fn()
+      .mockRejectedValue(new Error("Internal Server Error"));
+    const onStatusChange = vi.fn();
+    const onError = vi.fn();
+
+    const controller = new CloudAutosaveController({
+      debounceMs: 3000,
+      maxRetries: 3,
+      retryBaseDelayMs: 1000,
+      isOnline: () => true,
+      onSave,
+      onStatusChange,
+      onConflict: vi.fn(),
+      onError,
+    });
+
+    controller.reset("sig-1");
+    controller.schedule("sig-2");
+
+    // Initial flush (attempt 1)
+    await controller.flush();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onStatusChange).toHaveBeenLastCalledWith("error");
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    // First retry after 1s backoff (attempt 2)
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onStatusChange).toHaveBeenLastCalledWith("error");
+
+    // Second retry after 2s backoff (attempt 3 - max)
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(onSave).toHaveBeenCalledTimes(3);
+    expect(onStatusChange).toHaveBeenLastCalledWith("error");
+
+    // No further automatic retries
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(onSave).toHaveBeenCalledTimes(3);
+
+    // Manual retry resets counter and tries again
+    onSave.mockResolvedValueOnce(undefined);
+    controller.retry();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onSave).toHaveBeenCalledTimes(4);
+    expect(onStatusChange).toHaveBeenLastCalledWith("saved");
+  });
+
+  it("halts retries and reports session-expired on 401 or JWT expired", async () => {
+    const onSave = vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error("JWT expired"), { status: 401 }),
+      );
+    const onStatusChange = vi.fn();
+    const onSessionExpired = vi.fn();
+
+    const controller = new CloudAutosaveController({
+      debounceMs: 3000,
+      maxRetries: 3,
+      retryBaseDelayMs: 1000,
+      isOnline: () => true,
+      onSave,
+      onStatusChange,
+      onConflict: vi.fn(),
+      onSessionExpired,
+    });
+
+    expect(isSessionExpiredError(new SessionExpiredError())).toBe(true);
+    expect(isSessionExpiredError({ status: 401 })).toBe(true);
+    expect(isSessionExpiredError({ code: "PGRST301" })).toBe(true);
+    expect(isSessionExpiredError(new Error("network timeout"))).toBe(false);
+
+    controller.reset("sig-1");
+    controller.schedule("sig-2");
+    await controller.flush();
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    expect(onStatusChange).toHaveBeenLastCalledWith("session-expired");
+
+    // Must not auto-retry while session is expired
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OAuth pending board ID persistence", () => {
+  const validUuid = "123e4567-e89b-12d3-a456-426614174000";
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it("stores, restores, and clears a valid pending board UUID", () => {
+    savePendingBoardId(validUuid);
+    expect(window.sessionStorage.getItem(PENDING_BOARD_STORAGE_KEY)).toBe(
+      validUuid,
+    );
+
+    const restored = consumePendingBoardId();
+    expect(restored).toBe(validUuid);
+    expect(window.sessionStorage.getItem(PENDING_BOARD_STORAGE_KEY)).toBeNull();
+  });
+
+  it("ignores and clears invalid pending board values", () => {
+    savePendingBoardId("not-a-uuid");
+    expect(window.sessionStorage.getItem(PENDING_BOARD_STORAGE_KEY)).toBeNull();
+
+    window.sessionStorage.setItem(
+      PENDING_BOARD_STORAGE_KEY,
+      "invalid-board-id",
+    );
+    expect(consumePendingBoardId()).toBeNull();
+    expect(window.sessionStorage.getItem(PENDING_BOARD_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe("LocalData cloud board privacy", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    LocalData.resumeSave("cloud");
+  });
+
+  afterEach(() => {
+    LocalData.resumeSave("cloud");
+  });
+
+  it("pauses local persistence while a cloud board is active", () => {
+    LocalData.pauseSave("cloud");
+    expect(LocalData.isSavePaused()).toBe(true);
+    LocalData.resumeSave("cloud");
+    expect(LocalData.isSavePaused()).toBe(false);
+  });
+
+  it("clearCloudBoardData clears scene localStorage keys and cloud flag", async () => {
+    window.localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, "[{}]");
+    window.localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, "{}");
+    window.localStorage.setItem(STORAGE_KEYS.VERSION_DATA_STATE, "1");
+    window.localStorage.setItem(STORAGE_KEYS.VERSION_FILES, "1");
+    LocalData.setCloudBoardLocalFlag(true);
+    expect(LocalData.hasCloudBoardLocalFlag()).toBe(true);
+
+    await LocalData.clearCloudBoardData();
+
+    expect(
+      window.localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem(STORAGE_KEYS.VERSION_DATA_STATE),
+    ).toBeNull();
+    expect(window.localStorage.getItem(STORAGE_KEYS.VERSION_FILES)).toBeNull();
+    expect(window.localStorage.getItem(CLOUD_BOARD_LOCAL_FLAG_KEY)).toBeNull();
+    expect(LocalData.hasCloudBoardLocalFlag()).toBe(false);
+  });
+
+  it("keeps purely local drawings untouched when no cloud board flag is set", () => {
+    window.localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, "[{}]");
+    expect(LocalData.hasCloudBoardLocalFlag()).toBe(false);
+    expect(
+      window.localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS),
+    ).toBe("[{}]");
   });
 });

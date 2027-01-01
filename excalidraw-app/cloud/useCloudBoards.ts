@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { t } from "@excalidraw/excalidraw/i18n";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type {
   AppState,
   BinaryFiles,
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types";
+import { LocalData } from "../data/LocalData";
 import {
+  consumePendingBoardId,
   fetchProfileAndPersonalWorkspace,
   getStoredSession,
   signInWithOAuth,
@@ -111,12 +114,51 @@ export const useCloudBoards = ({
     }
   }, []);
 
+  const clearCloudSessionState = useCallback(
+    async (opts?: { notify?: boolean }) => {
+      const hadCloudBoard =
+        Boolean(activeBoardRef.current) || LocalData.hasCloudBoardLocalFlag();
+
+      LocalData.resumeSave("cloud");
+      setUserId(null);
+      setProfile(null);
+      setWorkspace(null);
+      setBoards([]);
+      setActiveBoard(null);
+      setSaveStatus("idle");
+      setBoardsDialogOpen(false);
+      setConflictOpen(false);
+
+      if (hadCloudBoard) {
+        await LocalData.clearCloudBoardData();
+        const api = apiRef.current;
+        if (api) {
+          api.updateScene({
+            elements: [],
+            appState: {},
+            captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+          });
+        }
+        setBoardIdInHash(null);
+        if (opts?.notify) {
+          onError(t("cloud.signedOutCleared"));
+        }
+      }
+    },
+    [onError],
+  );
+
   const applyBoardToEditor = useCallback(
     async (board: CloudBoard) => {
       const api = apiRef.current;
       if (!api) {
         return;
       }
+      // Pause local persistence so cloud board scenes/files stay in memory only
+      LocalData.cancelPendingSave();
+      LocalData.pauseSave("cloud");
+      LocalData.setCloudBoardLocalFlag(true);
+
       const client = await getSupabaseClient();
       const restored = restoreSceneFromCloud(board.scene);
       api.updateScene({
@@ -209,6 +251,9 @@ export const useCloudBoards = ({
       onConflict: () => {
         setConflictOpen(true);
       },
+      onSessionExpired: () => {
+        onError(t("cloud.status.sessionExpired"));
+      },
       onError: (err) => onError(err.message),
     });
 
@@ -264,11 +309,13 @@ export const useCloudBoards = ({
       const items = await listBoards(client, personalWorkspace.id);
       setBoards(items);
 
-      // If URL already points to a #board=<uuid>, open it
+      // If URL already points to a #board=<uuid> (or restored from OAuth), open it
       const hashBoardId = parseBoardIdFromHash(window.location.hash);
-      if (hashBoardId) {
+      const pendingBoardId = consumePendingBoardId();
+      const targetBoardId = hashBoardId || pendingBoardId;
+      if (targetBoardId) {
         try {
-          const board = await loadBoard(client, hashBoardId);
+          const board = await loadBoard(client, targetBoardId);
           await applyBoardToEditor(board);
         } catch (err) {
           onError(
@@ -309,8 +356,11 @@ export const useCloudBoards = ({
     const hashBoardId = parseBoardIdFromHash(window.location.hash);
 
     if (!shouldInitializeCloudClient()) {
+      if (LocalData.hasCloudBoardLocalFlag()) {
+        void clearCloudSessionState({ notify: false });
+      }
       if (hashBoardId) {
-        setSignInMessage("Sign in to open this cloud board.");
+        setSignInMessage(t("cloud.signInToOpenBoard"));
         setSignInOpen(true);
       }
       return;
@@ -326,19 +376,19 @@ export const useCloudBoards = ({
         }
         if (session?.user?.id) {
           await hydrateSignedInUser(session.user.id);
-        } else if (hashBoardId) {
-          setSignInMessage("Sign in to open this cloud board.");
-          setSignInOpen(true);
+        } else {
+          if (LocalData.hasCloudBoardLocalFlag()) {
+            await clearCloudSessionState({ notify: false });
+          }
+          if (hashBoardId) {
+            setSignInMessage(t("cloud.signInToOpenBoard"));
+            setSignInOpen(true);
+          }
         }
 
         const { data } = client.auth.onAuthStateChange((event, nextSession) => {
           if (event === "SIGNED_OUT" || !nextSession?.user?.id) {
-            setUserId(null);
-            setProfile(null);
-            setWorkspace(null);
-            setBoards([]);
-            setActiveBoard(null);
-            setSaveStatus("idle");
+            void clearCloudSessionState({ notify: true });
           } else if (event === "SIGNED_IN") {
             void hydrateSignedInUser(nextSession.user.id);
           }
@@ -346,6 +396,9 @@ export const useCloudBoards = ({
         authSubscriptionRef.current = data.subscription;
       } catch (err) {
         if (!cancelled) {
+          if (LocalData.hasCloudBoardLocalFlag()) {
+            void clearCloudSessionState({ notify: true });
+          }
           onError(
             err instanceof Error
               ? err.message
@@ -358,7 +411,13 @@ export const useCloudBoards = ({
     return () => {
       cancelled = true;
     };
-  }, [cloudEnabled, excalidrawAPI, hydrateSignedInUser, onError]);
+  }, [
+    cloudEnabled,
+    excalidrawAPI,
+    hydrateSignedInUser,
+    clearCloudSessionState,
+    onError,
+  ]);
 
   const handleOpenSignIn = useCallback((message?: string) => {
     setSignInMessage(message);
@@ -376,17 +435,13 @@ export const useCloudBoards = ({
     } catch (err) {
       onError(err instanceof Error ? err.message : "Could not sign out.");
     } finally {
-      setUserId(null);
-      setProfile(null);
-      setWorkspace(null);
-      setBoards([]);
-      setActiveBoard(null);
-      setSaveStatus("idle");
-      setBoardsDialogOpen(false);
-      setConflictOpen(false);
-      setBoardIdInHash(null);
+      await clearCloudSessionState({ notify: true });
     }
-  }, [onError]);
+  }, [clearCloudSessionState, onError]);
+
+  const handleRetrySave = useCallback(() => {
+    autosaveRef.current?.retry();
+  }, []);
 
   const handleOpenBoardsDialog = useCallback(() => {
     setBoardsDialogOpen(true);
@@ -468,6 +523,8 @@ export const useCloudBoards = ({
     await deleteBoard(client, { workspaceId: ws.id, boardId });
     setBoards((prev) => prev.filter((b) => b.id !== boardId));
     if (activeBoardRef.current?.id === boardId) {
+      await LocalData.clearCloudBoardData();
+      LocalData.resumeSave("cloud");
       setActiveBoard(null);
       setSaveStatus("idle");
       setBoardIdInHash(null);
@@ -647,6 +704,7 @@ export const useCloudBoards = ({
     handleOpenSignIn,
     handleSignIn,
     handleSignOut,
+    handleRetrySave,
     handleOpenBoardsDialog,
     refreshBoardsList,
     handleCreateBoard,

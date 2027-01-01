@@ -1,7 +1,48 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { parseBoardIdFromHash } from "./boards";
 import { getSupabaseClient } from "./client";
 import { shouldInitializeCloudClient } from "./config";
 import type { CloudProfile, CloudWorkspace, OAuthProvider } from "./types";
+
+export const PENDING_BOARD_STORAGE_KEY = "doodlepad-cloud-pending-board-id";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const savePendingBoardId = (boardId: string | null): void => {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    if (boardId && UUID_REGEX.test(boardId)) {
+      window.sessionStorage.setItem(PENDING_BOARD_STORAGE_KEY, boardId);
+    } else {
+      window.sessionStorage.removeItem(PENDING_BOARD_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
+/**
+ * Reads and immediately clears the pending board UUID stored before OAuth.
+ * Returns null if absent or not a valid UUID.
+ */
+export const consumePendingBoardId = (): string | null => {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_BOARD_STORAGE_KEY);
+    window.sessionStorage.removeItem(PENDING_BOARD_STORAGE_KEY);
+    if (raw && UUID_REGEX.test(raw)) {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+};
 
 export const getStoredSession = async (): Promise<Session | null> => {
   if (!shouldInitializeCloudClient()) {
@@ -18,6 +59,13 @@ export const getStoredSession = async (): Promise<Session | null> => {
 export const signInWithOAuth = async (
   provider: OAuthProvider,
 ): Promise<void> => {
+  const hashBoardId =
+    typeof window !== "undefined"
+      ? parseBoardIdFromHash(window.location.hash)
+      : null;
+  if (hashBoardId) {
+    savePendingBoardId(hashBoardId);
+  }
   const client = await getSupabaseClient();
   const redirectTo = window.location.origin + window.location.pathname;
   const { error } = await client.auth.signInWithOAuth({

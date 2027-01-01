@@ -796,6 +796,7 @@ const ExcalidrawWrapper = () => {
                   onOpenBoards={cloud.handleOpenBoardsDialog}
                   onSignOut={() => void cloud.handleSignOut()}
                   onOpenConflict={() => cloud.setConflictOpen(true)}
+                  onRetrySave={cloud.handleRetrySave}
                 />
               )}
             </div>

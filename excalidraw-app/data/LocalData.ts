@@ -11,6 +11,7 @@
  */
 
 import {
+  clear,
   createStore,
   entries,
   del,
@@ -94,7 +95,9 @@ const saveDataStateToLocalStorage = (
   }
 };
 
-type SavingLockTypes = "collaboration";
+export const CLOUD_BOARD_LOCAL_FLAG_KEY = "doodlepad-cloud-board-active";
+
+type SavingLockTypes = "collaboration" | "cloud";
 
 export class LocalData {
   private static _save = debounce(
@@ -130,6 +133,52 @@ export class LocalData {
 
   static flushSave = () => {
     this._save.flush();
+  };
+
+  static cancelPendingSave = () => {
+    this._save.cancel();
+  };
+
+  static setCloudBoardLocalFlag = (active: boolean) => {
+    try {
+      if (active) {
+        localStorage.setItem(CLOUD_BOARD_LOCAL_FLAG_KEY, "1");
+      } else {
+        localStorage.removeItem(CLOUD_BOARD_LOCAL_FLAG_KEY);
+      }
+    } catch {
+      // ignore storage access errors
+    }
+  };
+
+  static hasCloudBoardLocalFlag = (): boolean => {
+    try {
+      return localStorage.getItem(CLOUD_BOARD_LOCAL_FLAG_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * Clears local scene storage and cached image files derived from a cloud board.
+   * Never call this for purely local drawings.
+   */
+  static clearCloudBoardData = async () => {
+    this._save.cancel();
+    try {
+      localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
+      localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
+      localStorage.removeItem(STORAGE_KEYS.VERSION_DATA_STATE);
+      localStorage.removeItem(STORAGE_KEYS.VERSION_FILES);
+      localStorage.removeItem(CLOUD_BOARD_LOCAL_FLAG_KEY);
+    } catch {
+      // ignore storage access errors
+    }
+    try {
+      await clear(filesStore);
+    } catch {
+      // ignore IndexedDB errors
+    }
   };
 
   private static locker = new Locker<SavingLockTypes>();
